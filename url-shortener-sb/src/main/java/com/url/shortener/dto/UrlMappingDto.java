@@ -14,9 +14,9 @@ import java.time.LocalDateTime;
 public class UrlMappingDto {
 
     private Long id;
-    private String OriginalUrl;
-    private String ShortUrl;
+    private String originalUrl;
+    private String shortUrl;
     private Long clickCount;
     private LocalDateTime createdDate;
-    private String Username;
+    private String username;
 }

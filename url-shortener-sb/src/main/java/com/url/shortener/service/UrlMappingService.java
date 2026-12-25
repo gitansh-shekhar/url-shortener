@@ -9,111 +9,98 @@ import com.url.shortener.models.User;
 import com.url.shortener.repository.ClickEventRepository;
 import com.url.shortener.repository.UrlMappingRepository;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 @Service
 public class UrlMappingService {
-    private UrlMappingRepository urlMappingRepository;
-    private ClickEventRepository clickEventRepository;
-    public UrlMappingService (UrlMappingRepository urlMappingRepository,
-                              ClickEventRepository clickEventRepository){
-        this.urlMappingRepository = urlMappingRepository;
-        this.clickEventRepository = clickEventRepository;
+    private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz";
+    private final SecureRandom random = new SecureRandom();
+    private final UrlMappingRepository links;
+    private final ClickEventRepository clicks;
+
+    public UrlMappingService(UrlMappingRepository links, ClickEventRepository clicks) {
+        this.links = links;
+        this.clicks = clicks;
     }
+
     public UrlMappingDto createShortUrl(String originalUrl, User user) {
-
-          String shortUrl = generateShortUrl(originalUrl);
-          UrlMapping urlMapping  = new UrlMapping();
-          urlMapping.setOriginalUrl(originalUrl);
-          urlMapping.setShortUrl(shortUrl);
-          urlMapping.setCreatedAt(LocalDateTime.now());
-          urlMapping.setUser(user);
-          UrlMapping savedUrlMapping = urlMappingRepository.save(urlMapping);
-          return convert(savedUrlMapping);
+        UrlMapping link = new UrlMapping();
+        link.setOriginalUrl(validateDestination(originalUrl));
+        link.setShortUrl(generateShortUrl());
+        link.setCreatedAt(LocalDateTime.now());
+        link.setUser(user);
+        return convert(links.save(link));
     }
-    private UrlMappingDto convert(UrlMapping urlMapping){
-        UrlMappingDto urlMappingDto = new UrlMappingDto();
 
-        urlMappingDto.setOriginalUrl(urlMapping.getOriginalUrl());
-        urlMappingDto.setShortUrl(urlMapping.getShortUrl());
-        urlMappingDto.setId(urlMapping.getId());
-        urlMappingDto.setUsername(urlMapping.getUser().getUsername());
-        urlMappingDto.setCreatedDate(urlMapping.getCreatedAt());
-        urlMappingDto.setClickCount(urlMapping.getClickCount());
-        return urlMappingDto;
-    }
-    private String generateShortUrl(String originalUrl){
-        String characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ12334567890abcdefghijklmnopqrstuvwxyz";
-
-        Random random = new Random();
-
-        StringBuilder shortUrl = new StringBuilder(8);
-
-        for(int i=0 ; i<8 ; i++){
-            shortUrl.append(characters.charAt(random.nextInt(characters.length())));
+    private String validateDestination(String input) {
+        try {
+            URI uri = new URI(input == null ? "" : input.trim());
+            if (("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                    && uri.getHost() != null && uri.getUserInfo() == null && uri.getPort() <= 65535
+                    && uri.toASCIIString().length() <= 4096) {
+                return uri.toASCIIString();
+            }
+        } catch (URISyntaxException ignored) {
+            // Invalid destinations share the same validation response.
         }
-        return shortUrl.toString();
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Enter an HTTP or HTTPS URL up to 4096 characters.");
+    }
+
+    private UrlMappingDto convert(UrlMapping link) {
+        return new UrlMappingDto(link.getId(), link.getOriginalUrl(), link.getShortUrl(),
+                link.getClickCount(), link.getCreatedAt(), link.getUser().getUsername());
+    }
+
+    private String generateShortUrl() {
+        String code;
+        do {
+            StringBuilder candidate = new StringBuilder();
+            for (int i = 0; i < 8; i++) {
+                candidate.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
+            }
+            code = candidate.toString();
+        } while (links.existsByShortUrl(code));
+        return code;
     }
 
     public List<UrlMappingDto> getMyUrls(User user) {
-         Optional<List<UrlMapping>>  optional = urlMappingRepository.findByUser(user);
-         List<UrlMapping> list = optional.get();
-         return list.stream().map(urlMapping -> convert(urlMapping)).toList();
+        return links.findByUserOrderByCreatedAtDesc(user).stream().map(this::convert).toList();
     }
 
-    public List<ClickEventDto> getClickEventsByDate(String shortUrl, LocalDateTime start, LocalDateTime end) {
-         Optional<UrlMapping> urlMapping = urlMappingRepository.findByShortUrl(shortUrl);
-         if(urlMapping !=null){
-
-             List<ClickEvent> events= clickEventRepository.findByUrlMappingAndClickedAtBetween(urlMapping.get() , start , end);
-             HashMap<LocalDate , Long> map  = new HashMap<>();
-             for(ClickEvent event : events){
-                 LocalDate  localDate= LocalDate.from(event.getClickedAt());
-                 map.put(localDate , map.getOrDefault(localDate, 0L)+1);
-             }
-             List<ClickEventDto> evetsDto = new ArrayList<>();
-             for(LocalDate key : map.keySet()){
-                 ClickEventDto temp = new ClickEventDto();
-                 temp.setClickDate(key);
-                 temp.setCount(map.get(key));
-             }
-             return evetsDto;
-         }
-         return null;
+    public List<ClickEventDto> getClickEventsByDate(User user, String code, LocalDateTime start, LocalDateTime end) {
+        UrlMapping link = links.findByShortUrlAndUser(code, user).orElseThrow(this::missingLink);
+        return clicks.dailyClicks(user, link, start, end).stream()
+                .map(row -> new ClickEventDto(row.getClickDate(), row.getTotal())).toList();
     }
 
     public Map<LocalDate, Long> getTotalClicksByUserAndDate(User user, LocalDateTime start, LocalDateTime end) {
-        Optional<List<UrlMapping>> urlMappings = urlMappingRepository.findByUser(user);
-        if(urlMappings !=null){
-            List<ClickEvent> events = clickEventRepository.findByUrlMappingInAndClickedAtBetween(urlMappings.get() , start , end);
-            HashMap<LocalDate , Long> clickEventCounts = new HashMap<>();
-            for(ClickEvent event : events){
-                LocalDate  localDate= LocalDate.from(event.getClickedAt());
-                clickEventCounts.put(localDate , clickEventCounts.getOrDefault(localDate, 0L)+1);
-            }
-            return clickEventCounts;
-        }
-        return null;
+        Map<LocalDate, Long> totals = new TreeMap<>();
+        clicks.dailyClicks(user, null, start, end).forEach(row -> totals.put(row.getClickDate(), row.getTotal()));
+        return totals;
     }
 
-    public UrlMapping findByShortUrl(String shortUrl) {
+    @Transactional
+    public String recordClick(String code) {
+        UrlMapping link = links.findByShortUrl(code).orElseThrow(this::missingLink);
+        link.setClickCount(link.getClickCount() + 1);
+        ClickEvent event = new ClickEvent();
+        event.setClickedAt(LocalDateTime.now());
+        event.setUrlMapping(link);
+        clicks.save(event);
+        return link.getOriginalUrl();
+    }
 
-        Optional<UrlMapping> urlMapping = urlMappingRepository.findByShortUrl(shortUrl);
-        if(urlMapping.isPresent()){
-             UrlMapping urlMapping1 = urlMapping.get();
-             urlMapping1.setClickCount(urlMapping1.getClickCount()+1);
-             ClickEvent clickEvent = new ClickEvent();
-             clickEvent.setClickedAt(LocalDateTime.now());
-             clickEvent.setUrlMapping(urlMapping1);
-             urlMappingRepository.save(urlMapping1);
-             clickEventRepository.save(clickEvent);
-            return urlMapping1;
-        }
-        else throw new ApiException(HttpStatus.NOT_FOUND , "Invalid Url");
+    private ApiException missingLink() {
+        return new ApiException(HttpStatus.NOT_FOUND, "Short link not found.");
     }
 }

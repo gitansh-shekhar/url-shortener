@@ -33,10 +33,4 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse("Validation failed", errors));
     }
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleGenericException(Exception ex) {
-        return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse(ex.getMessage() != null ? ex.getMessage() : "An unexpected error occurred"));
-    }
 }

@@ -1,64 +1,60 @@
 package com.url.shortener.controller;
+
+import com.url.shortener.Exception.ApiException;
 import com.url.shortener.dto.ClickEventDto;
 import com.url.shortener.dto.UrlMappingDto;
-import com.url.shortener.models.ClickEvent;
-import com.url.shortener.models.User;
 import com.url.shortener.service.UrlMappingService;
 import com.url.shortener.service.UserService;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/urls")
 public class UrlMappingController {
+    private final UrlMappingService mappingService;
+    private final UserService userService;
 
-    private UrlMappingService mappingService;
-    private UserService userService;
-    public UrlMappingController(UrlMappingService service , UserService userService){
-        this.mappingService = service;
+    public UrlMappingController(UrlMappingService mappingService, UserService userService) {
+        this.mappingService = mappingService;
         this.userService = userService;
     }
 
     @PostMapping("/shorten")
-    public ResponseEntity<UrlMappingDto> createShortUrl(@RequestBody Map<String, String > request , Principal principal){
-           String originalUrl = request.get("OriginalUrl");
-
-           User user = userService.getUser(principal.getName());
-           UrlMappingDto  urlMappingDto= mappingService.createShortUrl(originalUrl, user);
-           return ResponseEntity.ok(urlMappingDto);
+    public UrlMappingDto createShortUrl(@RequestBody Map<String, String> request, Principal principal) {
+        String url = request.getOrDefault("originalUrl", request.get("OriginalUrl"));
+        return mappingService.createShortUrl(url, userService.getUser(principal.getName()));
     }
 
     @GetMapping("/myUrls")
-    public ResponseEntity<List<UrlMappingDto>> getUrls(Principal principal){
-        return ResponseEntity.ok(mappingService.getMyUrls(userService.getUser(principal.getName())));
+    public List<UrlMappingDto> getUrls(Principal principal) {
+        return mappingService.getMyUrls(userService.getUser(principal.getName()));
     }
-
 
     @GetMapping("/analytics/{shortUrl}")
-    public ResponseEntity<List<ClickEventDto>> getUrlAnalytics(@PathVariable String shortUrl , @RequestParam("startDate")String
-                                                         startDate , @RequestParam("endDate") String endDate){
-
-        DateTimeFormatter formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-        LocalDateTime start = LocalDateTime.parse(startDate , formatter);
-        LocalDateTime end = LocalDateTime.parse(endDate , formatter);
-        return ResponseEntity.ok(mappingService.getClickEventsByDate(shortUrl , start , end));
+    public List<ClickEventDto> getUrlAnalytics(@PathVariable String shortUrl, Principal principal,
+            @RequestParam LocalDateTime startDate, @RequestParam LocalDateTime endDate) {
+        validateRange(startDate, endDate);
+        return mappingService.getClickEventsByDate(userService.getUser(principal.getName()), shortUrl,
+                startDate, endDate);
     }
+
     @GetMapping("/analytics/totalClicks")
-    public ResponseEntity<Map<LocalDate,Long>> getTotalClicksByDate(Principal principal ,@RequestParam("startDate")String
-            startDate , @RequestParam("endDate") String endDate){
-        User user = userService.getUser(principal.getName());
-        DateTimeFormatter formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-        LocalDateTime start = LocalDateTime.parse(startDate , formatter);
-        LocalDateTime end = LocalDateTime.parse(endDate , formatter);
-        return ResponseEntity.ok(mappingService.getTotalClicksByUserAndDate(user , start , end));
+    public Map<LocalDate, Long> getTotalClicksByDate(Principal principal,
+            @RequestParam LocalDateTime startDate, @RequestParam LocalDateTime endDate) {
+        validateRange(startDate, endDate);
+        return mappingService.getTotalClicksByUserAndDate(userService.getUser(principal.getName()),
+                startDate, endDate);
     }
 
-
+    private void validateRange(LocalDateTime start, LocalDateTime end) {
+        if (start.isAfter(end)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Start date must come before the end date.");
+        }
+    }
 }

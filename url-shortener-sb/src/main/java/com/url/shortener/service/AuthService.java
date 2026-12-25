@@ -35,14 +35,8 @@ public class AuthService {
 
        public LoginResponse login(LoginRequest loginRequest){
 
-             boolean userExist = repository.existsByEmail(loginRequest.getEmail());
-
-             if(!userExist){
-                 throw new ApiException(HttpStatus.NOT_FOUND , "User Not Registered");
-             }
-
              User user = repository.findByEmail(loginRequest.getEmail());
-           if(!passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())){
+           if(user == null || !passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())){
                throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
            }
            Instant issuedAt = Instant.now() ;
@@ -66,6 +60,14 @@ public class AuthService {
 
 
        public void register(LoginRequest loginRequest){
+            String name = loginRequest.getUsername();
+            String password = loginRequest.getPassword();
+            if (name == null || name.isBlank() || name.length() > 80) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Enter a name up to 80 characters.");
+            }
+            if (password.length() < 6 || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Use at least 6 characters and at most 72 bytes for your password.");
+            }
             boolean allReadyExist = repository.existsByEmail(loginRequest.getEmail());
 
             if(allReadyExist) {

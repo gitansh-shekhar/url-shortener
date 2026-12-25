@@ -12,7 +12,9 @@ public class UrlMapping {
     @Id()
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @Column(length = 4096)
     private String originalUrl;
+    @Column(unique = true)
     private String shortUrl;
     private Long clickCount = 0L;
     private LocalDateTime createdAt;
