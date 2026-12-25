@@ -1,15 +1,14 @@
-import { BrowserRouter, Route } from "react-router-dom";
-import LandingPage from "./components/LandingPage";
-import { Routes } from "react-router-dom";
-export default function App() {
-  return (
-      <>
-        <BrowserRouter>
-           <Routes>
+import { BrowserRouter as Router } from 'react-router-dom'
+import { getApps } from './utils/helper'
 
-            <Route path="/" element={<LandingPage />} />
-           </Routes>
-        </BrowserRouter>
-      </>
-  );
+const CurrentApp = getApps()
+
+function App() {
+  return (
+    <Router>
+      <CurrentApp />
+    </Router>
+  )
 }
+
+export default App
