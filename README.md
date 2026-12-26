@@ -1,6 +1,6 @@
 # Linklytics
 
-**[Open the live app](https://url-shortener-bygitansh.netlify.app/)** · [Deployment](#deployment) · [Run locally](#run-locally)
+**[Open the live app](https://url-shortener-bygitansh.netlify.app/)** · [Screenshots](#screenshots) · [Deployment](#deployment) · [Run locally](#run-locally)
 
 Linklytics turns long URLs into shareable links and shows how often people open them. Anyone can follow a short link. Only its owner can see the click history.
 
@@ -9,6 +9,16 @@ Linklytics turns long URLs into shareable links and shows how often people open 
 1. Paste an HTTP or HTTPS URL into the [shortener](https://url-shortener-bygitansh.netlify.app/) and select **Shorten URL**. Sign up or log in if prompted. The app keeps your destination through sign-in.
 2. Copy the new link from **My links** and open it in another tab. The browser should land on the original page.
 3. Return to the [dashboard](https://url-shortener-bygitansh.netlify.app/dashboard) and select **Refresh**. View daily clicks across all links or select **Analytics** on one link to view the last 7 or 30 days.
+
+## Screenshots
+
+Select any screenshot from the live app to view it at full size.
+
+| Homepage | Login |
+| :---: | :---: |
+| [![Homepage with the URL shortener and three steps for sharing and tracking links](docs/screenshots/homepage.jpg)](docs/screenshots/homepage.jpg) | [![Login form with email and password fields and a sign-up link](docs/screenshots/login.jpg)](docs/screenshots/login.jpg) |
+| **Dashboard** | **Per-link analytics** |
+| [![My links dashboard with a seven-day click chart and saved links](docs/screenshots/dashboard.jpg)](docs/screenshots/dashboard.jpg) | [![Expanded analytics showing daily clicks for one saved link over seven days](docs/screenshots/analytics.jpg)](docs/screenshots/analytics.jpg) |
 
 ## Deployment
 
